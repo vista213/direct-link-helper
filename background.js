@@ -26,7 +26,7 @@ function rebuild() {
 // اسکریپت خودکار تنها برای سایت‌هایی ثبت می‌شود که کاربر دسترسی داده است.
 async function registerAllowedSites() {
  const {origins=[]} = await chrome.permissions.getAll();
- const allowed = origins.filter(x=>x==='http://*/*'||x==='https://*/*'||(/^https?:\/\/\*\.[^/]+\/\*$/.test(x)));
+ const allowed = origins.filter(x=>x==='http://*/*'||x==='https://*/*'||(/^https?:\/\/(?:\*\.)?[^/]+\/\*$/.test(x)));
  const matches = allowed.includes('http://*/*') && allowed.includes('https://*/*') ? ['http://*/*','https://*/*'] : allowed;
  const existing = await chrome.scripting.getRegisteredContentScripts({ids:['dlh-rtl']});
  if(existing.length) await chrome.scripting.unregisterContentScripts({ids:['dlh-rtl']});
