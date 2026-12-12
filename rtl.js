@@ -1,52 +1,82 @@
-// جلوگیری از اجرای دوباره اسکریپت در یک صفحه
-if (!globalThis.directLinkRTL) {
- globalThis.directLinkRTL = true;
- // تنظیم دستی فقط تا زمان بارگذاری مجدد صفحه باقی می‌ماند.
- let manual = null, enabled = false, observer;
- const marked = new Set();
- const attr = 'data-direct-link-rtl';
- const selector = 'p,h1,h2,h3,h4,h5,h6,li,blockquote,td,th,div,article,section,figcaption';
- // فقط حروف فارسی و عربی، نه اعداد یا نشانه‌ها
- const rtl = /[\u0620-\u063f\u0641-\u064a\u066e-\u06d3\u06fa-\u06fc\u0750-\u077f\u08a0-\u08c9]/;
- const style = document.createElement('style');
- style.textContent = `[${attr}="1"] { direction: rtl !important; text-align: right !important; unicode-bidi: isolate !important; }`;
- // فقط بلوک‌های متنی؛ از تغییر ظرف‌های چیدمان و کدها پرهیز می‌کنیم.
- function scan() {
-  if (!enabled) return;
-  for (const el of document.querySelectorAll(selector)) {
-   const skip = el.closest('pre,code,textarea,input,[contenteditable],nav,button,script,style') || el.querySelector(selector+',img,video,iframe,button,input,table');
-   const text = el.textContent.trim();
-   const display = getComputedStyle(el).display;
-   const match = !skip && !/flex|grid/.test(display) && rtl.test(text);
-   if (match && !marked.has(el) && !el.hasAttribute(attr)) { el.setAttribute(attr,'1'); marked.add(el); }
-   else if (!match && marked.has(el)) { el.removeAttribute(attr); marked.delete(el); }
+// موتور RTL نسخه ۲ — با اجرای مجدد، listener یا observer تکراری نمی‌سازد.
+if (!globalThis.__DLH_RTL_V2__) {
+ globalThis.__DLH_RTL_V2__ = true;
+ const RTL_LETTERS=/[\u0620-\u063f\u0641-\u064a\u066e-\u06d3\u06fa-\u06fc\u0750-\u077f\u08a0-\u08c9]/;
+ const BLOCKS='p,h1,h2,h3,h4,h5,h6,li,blockquote,td,th,figcaption,article';
+ const SKIP='pre,code,textarea,input,[contenteditable="true"],nav,script,style';
+ const GLOBAL='data-dlh-rtl-global',SELECTED='data-dlh-rtl-selected';
+ const selected=new Set(),globalMarked=new Set();
+ let manual=null,enabled=false,observer=null,scheduled=false;
+ const css=document.createElement('style');
+ css.textContent='['+GLOBAL+'],['+SELECTED+']{direction:rtl!important;text-align:right!important;unicode-bidi:isolate!important}';
+ css.dataset.dlhStyle='2';
+ function safe(el){return el instanceof HTMLElement && !el.closest(SKIP) && !/flex|grid/.test(getComputedStyle(el).display);}
+ function stopObserver(){if(observer){observer.disconnect();observer=null;}}
+ // به‌جای بررسی هر تغییر به‌صورت جداگانه، بررسی‌ها در یک نوبت انجام می‌شوند.
+ function queueScan(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;scan();});}
+ function scan(){
+  if(!enabled)return;
+  stopObserver();
+  if(!css.isConnected)document.documentElement.append(css);
+  const seen=new Set();
+  for(const el of document.querySelectorAll(BLOCKS)){
+   if(!safe(el)||el.closest('['+GLOBAL+']'))continue;
+   const text=el.textContent||'';
+   if(text.length>20000)continue;
+   if(RTL_LETTERS.test(text)){seen.add(el);el.setAttribute(GLOBAL,'');globalMarked.add(el);}
   }
-  for (const el of marked) if (!el.isConnected) marked.delete(el);
+  for(const el of globalMarked)if(!seen.has(el)){el.removeAttribute(GLOBAL);globalMarked.delete(el);}
+  observe();
  }
- // اولویت: انتخاب دستی، تنظیم سایت، سپس تنظیم عمومی.
- async function refresh() {
-  const s = await chrome.storage.local.get({rtlGlobal:false,rtlSites:{}});
-  enabled = manual ?? (s.rtlSites[location.hostname] ?? s.rtlGlobal);
-  observer?.disconnect();
-  if (enabled) {
-   if (!style.isConnected) document.documentElement.append(style);
-   scan();
-   // متن‌هایی که بعداً به صفحه اضافه می‌شوند نیز بررسی می‌شوند.
-   observer = new MutationObserver(scan);
-   observer.observe(document.documentElement,{childList:true,subtree:true,characterData:true});
-  } else {
-   style.remove();
-   for (const el of marked) el.removeAttribute(attr);
-   marked.clear();
-  }
+ function observe(){
+  if(!enabled||observer)return;
+  observer=new MutationObserver(queueScan);
+  observer.observe(document.documentElement,{childList:true,subtree:true,characterData:true});
  }
- chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(changes.rtlGlobal||changes.rtlSites)) {manual=null; refresh();}});
- // دریافت فرمان از پنجره افزونه یا منوی کلیک راست
- chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
-  if(msg.type==='rtl-status'){refresh().then(()=>reply({enabled,manual}));return true;}
-  if(msg.type==='rtl-toggle'||msg.type==='rtl-reset'){
-   refresh().then(()=>{manual=msg.type==='rtl-reset'?null:!enabled;return refresh();}).then(()=>reply({enabled,manual}));return true;
+ function clearGlobal(){stopObserver();css.remove();for(const el of globalMarked)el.removeAttribute(GLOBAL);globalMarked.clear();}
+ async function refresh(){
+  const cfg=await chrome.storage.local.get({rtlGlobal:false,rtlSites:{},enabledSites:{}});
+  // اجازه هر دامنه مستقل از سیاست روشن/خاموش RTL است.
+  const allowed=cfg.enabledSites[location.hostname]===true;
+  enabled=allowed && (manual ?? (cfg.rtlSites[location.hostname] ?? cfg.rtlGlobal));
+  if(enabled){scan();}
+  else {clearGlobal();if(selected.size)document.documentElement.append(css);}
+  return {enabled,manual,selected:selected.size,allowed};
+ }
+ // پاراگراف‌هایی که با انتخاب فعلی تلاقی دارند، تغییر جهت می‌گیرند.
+ function toggleSelection(){
+  const sel=getSelection();if(!sel||sel.rangeCount===0||sel.isCollapsed)return {error:'ابتدا بخشی از متن را انتخاب کن.'};
+  const range=sel.getRangeAt(0),targets=[];
+  for(const el of document.querySelectorAll(BLOCKS)){
+   if(!safe(el)||el.querySelector(BLOCKS))continue;
+   try{if(range.intersectsNode(el))targets.push(el);}catch{}
   }
+  if(!targets.length)return {error:'پاراگراف مناسبی در انتخاب پیدا نشد.'};
+  if(!css.isConnected)document.documentElement.append(css);
+  const allSelected=targets.every(el=>selected.has(el));
+  for(const el of targets){
+   if(allSelected){selected.delete(el);el.removeAttribute(SELECTED);}
+   else {selected.add(el);el.setAttribute(SELECTED,'');}
+  }
+  if(!enabled&&!selected.size)css.remove();
+  return {selected:targets.length,active:!allSelected};
+ }
+ chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area==='local'&&['rtlGlobal','rtlSites','enabledSites'].some(k=>k in changes)){manual=null;refresh().catch(console.error);}
  });
- refresh();
+ chrome.runtime.onMessage.addListener((msg,_sender,reply)=>{
+  (async()=>{
+   if(msg.type==='rtl-selection')return toggleSelection();
+   if(msg.type==='rtl-clear-selection'){
+    for(const el of selected)el.removeAttribute(SELECTED);selected.clear();
+    if(!enabled)css.remove();
+    return {ok:true};
+   }
+   if(msg.type==='rtl-toggle'){const current=await refresh();manual=!current.enabled;}
+   if(msg.type==='rtl-reset')manual=null;
+   return refresh();
+  })().then(reply).catch(e=>reply({error:e.message}));
+  return true;
+ });
+ refresh().catch(console.error);
 }
