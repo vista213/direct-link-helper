@@ -1,12 +1,43 @@
-<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
-<!-- ظاهر پنل و کنترل‌های مستقل -->
-<style>body{font:14px Tahoma,sans-serif;width:320px;padding:14px;background:#f8fafc;color:#172033}h2{font-size:17px}label,button,select{display:block;margin:9px 0;padding:9px;border:1px solid #ccd4df;border-radius:7px;background:white}button,select{width:100%;font:inherit}input{accent-color:#2563eb}small{line-height:1.8}#status{min-height:30px}</style>
-<h2>Direct Link Helper 1.1.1</h2>
-<label><input type="checkbox" id="menu"> گزینه کلیک راست لینک</label>
-<label><input type="checkbox" id="auto"> باز کردن خودکار لینک</label>
-<hr><h2>اصلاح جهت متن</h2>
-<label><input type="checkbox" id="rtlGlobal"> خودکار در تمام سایت‌ها</label>
-<label><input type="checkbox" id="rtlMenu"> گزینه راست‌چین در کلیک راست</label>
-<label>تنظیم سایت فعلی <small id="host"></small><select id="site"><option value="default">پیروی از تنظیم عمومی</option><option value="on">همیشه روشن</option><option value="off">همیشه خاموش</option></select></label>
-<button id="manual">تغییر جهت صفحه فعلی</button><button id="reset">لغو حالت دستی</button>
-<small id="status" role="status"></small><script src="popup.js"></script></html>
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direct Link Helper</title>
+<style>
+:root{color-scheme:light;font-family:Tahoma,Arial,sans-serif;color:#172338}
+*{box-sizing:border-box}body{width:370px;margin:0;background:#f4f6fa;font-size:13px}
+header{padding:19px;background:#152a50;color:white}header h1{margin:0;font-size:18px}header small{opacity:.8}
+main{padding:13px}.card{background:white;border:1px solid #dde5ef;border-radius:12px;padding:13px;margin-bottom:12px}
+h2{margin:0 0 10px;font-size:14px}.control{display:flex;align-items:center;justify-content:space-between;margin:10px 0;gap:12px}
+input[type=checkbox]{width:19px;height:19px;accent-color:#2563eb}
+select,button{font:inherit;border:1px solid #d2dae5;border-radius:8px;padding:9px;background:#fff;cursor:pointer}
+select{width:100%}button{width:100%;margin-top:8px}button.primary{background:#2563eb;color:white;border-color:#2563eb}
+button:disabled{opacity:.45;cursor:not-allowed}small,.muted{color:#67758c;font-size:11px;line-height:1.8}
+#host{direction:ltr;unicode-bidi:plaintext;word-break:break-all;margin-bottom:8px}
+#status{min-height:22px;font-size:12px;color:#2356a2}
+#sites{max-height:125px;overflow:auto;padding:0;list-style:none}
+#sites li{border-bottom:1px solid #edf0f5;padding:7px 0;display:flex;justify-content:space-between;align-items:center;gap:7px}
+#sites button{width:auto;margin:0;padding:4px 8px}
+</style></head><body>
+<header><h1>Direct Link Helper <small>v2.0</small></h1><small>ابزار لینک مستقیم و اصلاح متن فارسی</small></header>
+<main>
+<section class="card"><h2>مدیریت لینک</h2>
+<label class="control">گزینه کلیک راست لینک <input id="menu" type="checkbox"></label>
+<label class="control">باز کردن خودکار لینک‌های سازگار <input id="auto" type="checkbox"></label>
+</section>
+<section class="card"><h2>راست‌چین کردن (RTL)</h2>
+<label class="control">گزینه RTL در کلیک راست <input id="rtlMenu" type="checkbox"></label>
+<label class="control">حالت عمومی در سایت‌های مجاز <input id="rtlGlobal" type="checkbox"></label>
+<p class="muted">تنظیم عمومی فقط روی سایت‌هایی عمل می‌کند که جداگانه به آن‌ها مجوز داده‌ای.</p>
+<div id="host"></div>
+<button id="grant" class="primary">اجازه دسترسی به این سایت</button>
+<button id="revoke">لغو دسترسی این سایت</button>
+<label class="control">حالت RTL این سایت</label>
+<select id="site"><option value="default">پیروی از تنظیم عمومی</option><option value="on">همیشه روشن</option><option value="off">همیشه خاموش</option></select>
+<button id="manual">تغییر RTL صفحه فعلی</button>
+<button id="clear">لغو تغییر دستی صفحه</button>
+<button id="clearSelection">پاک کردن راست‌چین‌های انتخابی</button>
+<p class="muted">برای راست‌چین انتخابی: متن را انتخاب کن، کلیک راست و «راست‌چین کردن پاراگراف‌های انتخاب‌شده» را بزن.</p>
+</section>
+<section class="card"><h2>سایت‌های دارای دسترسی</h2><ul id="sites"></ul><small>با حذف دسترسی، اعمال خودکار RTL در آن سایت غیرفعال می‌شود.</small></section>
+<div id="status" role="status"></div>
+</main><script src="popup.js"></script></body></html>
