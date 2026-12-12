@@ -20,7 +20,7 @@ if (!globalThis.__DLH_RTL_V2__) {
   if(!css.isConnected)document.documentElement.append(css);
   const seen=new Set();
   for(const el of document.querySelectorAll(BLOCKS)){
-   if(!safe(el)||el.closest('['+GLOBAL+']'))continue;
+   if(!safe(el)||(el.parentElement&&el.parentElement.closest('['+GLOBAL+']')))continue;
    const text=el.textContent||'';
    if(text.length>20000)continue;
    if(RTL_LETTERS.test(text)){seen.add(el);el.setAttribute(GLOBAL,'');globalMarked.add(el);}
@@ -38,7 +38,7 @@ if (!globalThis.__DLH_RTL_V2__) {
   const cfg=await chrome.storage.local.get({rtlGlobal:false,rtlSites:{},enabledSites:{}});
   // اجازه هر دامنه مستقل از سیاست روشن/خاموش RTL است.
   const allowed=cfg.enabledSites[location.hostname]===true;
-  enabled=allowed && (manual ?? (cfg.rtlSites[location.hostname] ?? cfg.rtlGlobal));
+  enabled=manual !== null ? manual : (allowed && (cfg.rtlSites[location.hostname] ?? cfg.rtlGlobal));
   if(enabled){scan();}
   else {clearGlobal();if(selected.size)document.documentElement.append(css);}
   return {enabled,manual,selected:selected.size,allowed};
